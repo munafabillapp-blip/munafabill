@@ -2227,7 +2227,7 @@
       document.getElementById('receiptFooter').innerHTML = `
         <button class="btn btn-sm btn-danger" onclick="confirmDeleteBill('${esc(b.id)}')">Delete</button>
         ${settleBtn}
-        <button class="btn btn-sm btn-outline" onclick="window.print()">Print</button>
+        <button class="btn btn-sm btn-outline" onclick="printReceipt()">Print</button>
         <button class="btn btn-sm btn-whatsapp" onclick="shareBillWhatsApp('${esc(b.id)}')">WhatsApp</button>
       `;
 
@@ -2308,7 +2308,7 @@
       const text = encodeURIComponent(lines.join('\n'));
       const phone = formatPKPhone(b.customerPhone);
       const url = phone ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`;
-      window.open(url, '_blank', 'noopener');
+      openExternal(url);
     }
 
     // HISTORY VIEW
@@ -2604,7 +2604,7 @@
       const shop = state.settings.shopName || 'MunafaBill';
       const msg = encodeURIComponent(`Assalam-o-Alaikum ${name},\n\n${shop} ki taraf se yaad-dihani: aap ka baqi udhaar *${rs(balance)}* hai. Meharbani karke sahulat ke mutabiq jama karwa dein.\n\nShukriya!`);
       const pk = formatPKPhone(phone);
-      window.open(pk ? `https://wa.me/${pk}?text=${msg}` : `https://wa.me/?text=${msg}`, '_blank', 'noopener');
+      openExternal(pk ? `https://wa.me/${pk}?text=${msg}` : `https://wa.me/?text=${msg}`);
     }
 
     // SETTINGS & BACKUP
@@ -2631,7 +2631,41 @@
       showToast('Settings save ho gayin!', 'success');
     }
 
+    function printReceipt() {
+      if (window.MunafaNative && typeof window.MunafaNative.printPage === 'function') {
+        window.MunafaNative.printPage();
+        return;
+      }
+      window.print();
+    }
+
+    function openExternal(url) {
+      if (window.MunafaNative && typeof window.MunafaNative.openUrl === 'function') {
+        window.MunafaNative.openUrl(url);
+        return;
+      }
+      window.open(url, '_blank', 'noopener');
+    }
+
+    window.handleMunafaBack = function () {
+      const openModals = Array.from(document.querySelectorAll('.modal-backdrop.open'));
+      if (openModals.length > 0) {
+        openModals[openModals.length - 1].classList.remove('open');
+        return true;
+      }
+      const activeView = document.querySelector('.view.active');
+      if (activeView && activeView.id !== 'view-home') {
+        switchTab('home');
+        return true;
+      }
+      return false;
+    };
+
     function downloadFile(filename, content, mime) {
+      if (window.MunafaNative && typeof window.MunafaNative.shareFile === 'function') {
+        window.MunafaNative.shareFile(filename, content, mime);
+        return;
+      }
       const blob = new Blob([content], { type: mime });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -2784,8 +2818,11 @@
       showToast('MunafaBill install ho gaya!', 'success');
     });
 
-    // Service Worker Registration
-    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    // Service Worker Registration / Native Android Status
+    if (window.MunafaNative) {
+      const st = document.getElementById('pwaStatusText');
+      if (st) st.textContent = 'Offline Android App active ✓';
+    } else if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').then(() => {
           const st = document.getElementById('pwaStatusText');
